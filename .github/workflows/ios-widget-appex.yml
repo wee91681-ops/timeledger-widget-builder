@@ -1,0 +1,157 @@
+name: Build iOS Widget Extension (.appex)
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "主应用 Bundle ID（与 manifest.json 包名一致）"
+        required: true
+        default: "cn.yazihe.timeledger"
+        type: string
+      widget_bundle_id:
+        description: "小组件扩展 Bundle ID（须挂载在主应用包名下）"
+        required: true
+        default: "cn.yazihe.timeledger.widget"
+        type: string
+      app_group_id:
+        description: "共享 App Group ID"
+        required: true
+        default: "group.cn.yazihe.timeledger"
+        type: string
+      version_name:
+        description: "版本号（须与 manifest.json versionName 一致）"
+        required: true
+        default: "1.0.3"
+        type: string
+      build_number:
+        description: "构建号（须与 manifest.json versionCode 一致）"
+        required: true
+        default: "2026112102"
+        type: string
+      runner:
+        description: "macOS Runner 池（macos-latest 排队超时或失败时可改选 macos-15-intel）"
+        required: true
+        default: "macos-15-intel"
+        type: choice
+        options:
+          - "macos-15-intel"
+          - "macos-15"
+          - "macos-26-intel"
+          - "macos-26"
+          - "macos-latest"
+
+jobs:
+  build-widget-appex:
+    name: Compile TimeLedgerWidgetExtension.appex
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Check Xcode and install XcodeGen
+        run: |
+          xcodebuild -version
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Configure entitlements and generate Xcode project
+        env:
+          APP_GROUP_ID: ${{ inputs.app_group_id }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, plistlib
+
+          app_group = os.environ["APP_GROUP_ID"].strip()
+          targets = [
+              pathlib.Path("apps/mobile/ios-widget-extension/HostApp/HostApp.entitlements"),
+              pathlib.Path("apps/mobile/ios-widget-extension/WidgetExtension/WidgetExtension.entitlements"),
+          ]
+          for path in targets:
+              with path.open("rb") as f:
+                  data = plistlib.load(f)
+              data["com.apple.security.application-groups"] = [app_group]
+              with path.open("wb") as f:
+                  plistlib.dump(data, f)
+          PY
+          cd apps/mobile/ios-widget-extension
+          xcodegen generate --spec project.yml
+
+      - name: Build TimeLedgerWidgetExtension.appex (Release iphoneos)
+        env:
+          HOST_BUNDLE_ID: ${{ inputs.bundle_id }}
+          WIDGET_BUNDLE_ID: ${{ inputs.widget_bundle_id }}
+          APP_GROUP_ID: ${{ inputs.app_group_id }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          xcodebuild \
+            -project apps/mobile/ios-widget-extension/TimeLedgerWidgetProject.xcodeproj \
+            -scheme TimeLedgerWidgetExtension \
+            -configuration Release \
+            -sdk iphoneos \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            -derivedDataPath apps/mobile/ios-widget-extension/.build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            HOST_BUNDLE_ID="$HOST_BUNDLE_ID" \
+            WIDGET_BUNDLE_ID="$WIDGET_BUNDLE_ID" \
+            TL_APP_GROUP_ID="$APP_GROUP_ID" \
+            TL_MARKETING_VERSION="$VERSION_NAME" \
+            TL_BUILD_NUMBER="$BUILD_NUMBER" \
+            clean build
+
+      - name: Validate and package .appex artifact
+        env:
+          WIDGET_BUNDLE_ID: ${{ inputs.widget_bundle_id }}
+          APP_GROUP_ID: ${{ inputs.app_group_id }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          APPEX_PATH="apps/mobile/ios-widget-extension/.build/DerivedData/Build/Products/Release-iphoneos/TimeLedgerWidgetExtension.appex"
+          test -d "$APPEX_PATH"
+          test -f "$APPEX_PATH/Info.plist"
+          test -f "$APPEX_PATH/TimeLedgerWidgetExtension"
+          plutil -lint "$APPEX_PATH/Info.plist"
+          plutil -p "$APPEX_PATH/Info.plist"
+          file "$APPEX_PATH/TimeLedgerWidgetExtension"
+
+          OUT_DIR="dist-widget-appex"
+          mkdir -p "$OUT_DIR/uni_modules/tl-widget/utssdk/app-ios/Plugins"
+          mkdir -p "$OUT_DIR/nativeResources/ios"
+          cp -R "$APPEX_PATH" "$OUT_DIR/uni_modules/tl-widget/utssdk/app-ios/Plugins/"
+
+          python3 - <<'PY'
+          import json, os, pathlib
+
+          cfg = {
+              "TimeLedgerWidgetExtension.appex": {
+                  "identifier": os.environ["WIDGET_BUNDLE_ID"].strip(),
+                  "profile": "TimeLedgerWidgetExtension.mobileprovision",
+              }
+          }
+          out_json = pathlib.Path("dist-widget-appex/nativeResources/ios/ios-extension.json")
+          out_json.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+          readme = (
+              "TimeLedgerWidgetExtension.appex artifact usage:\n"
+              f"1. Widget Bundle ID: {os.environ['WIDGET_BUNDLE_ID']}\n"
+              f"2. App Group ID: {os.environ['APP_GROUP_ID']}\n"
+              f"3. Version / Build: {os.environ['VERSION_NAME']} ({os.environ['BUILD_NUMBER']})\n"
+              "4. Copy uni_modules/ and nativeResources/ into apps/mobile/src/ before HBuilderX cloud build.\n"
+              "5. Place your Apple TimeLedgerWidgetExtension.mobileprovision into apps/mobile/src/nativeResources/ios/.\n"
+          )
+          pathlib.Path("dist-widget-appex/README_DEPLOY.txt").write_text(readme, encoding="utf-8")
+          PY
+
+      - name: Upload TimeLedgerWidgetExtension-appex artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: TimeLedgerWidgetExtension-appex
+          path: dist-widget-appex/
+          if-no-files-found: error
+          retention-days: 30
