@@ -140,6 +140,17 @@ struct TimeLedgerWidgetEntryView: View {
     }
   }
 
+  private var preferredColorScheme: ColorScheme? {
+    switch entry.snapshot.themePreference {
+    case "dark":
+      return .dark
+    case "light":
+      return .light
+    default:
+      return nil
+    }
+  }
+
   private var palette: WidgetPalette {
     isDark ? .dark : .light
   }
@@ -163,6 +174,7 @@ struct TimeLedgerWidgetEntryView: View {
     .timeLedgerWidgetBackground {
       LinearGradient(colors: [palette.cardTop, palette.cardBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
+    .preferredColorScheme(preferredColorScheme)
     .widgetURL(smallTargetUrl)
   }
 

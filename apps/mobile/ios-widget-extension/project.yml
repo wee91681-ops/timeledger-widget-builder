@@ -11,7 +11,7 @@ settings:
     HOST_BUNDLE_ID: cn.yazihe.timeledger
     WIDGET_BUNDLE_ID: cn.yazihe.timeledger.widget
     TL_MARKETING_VERSION: "1.0.3"
-    TL_BUILD_NUMBER: "2026121704"
+    TL_BUILD_NUMBER: "2026121801"
 targets:
   TimeLedgerWidgetHost:
     type: application

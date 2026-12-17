@@ -26,7 +26,7 @@ on:
       build_number:
         description: "构建号（须与 manifest.json versionCode 一致）"
         required: true
-        default: "2026121704"
+        default: "2026121801"
         type: string
       runner:
         description: "macOS Runner 池（macos-latest 排队超时或失败时可改选 macos-15-intel）"
