@@ -266,11 +266,11 @@ struct TimeLedgerWidgetEntryView: View {
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
 
-        Link(destination: URL(string: "timeledger://clock")!) {
+        Link(destination: URL(string: "timeledger://settle")!) {
           HStack(spacing: 5) {
-            Image(systemName: "clock.fill")
+            Image(systemName: "doc.text.fill")
               .font(.system(size: 12, weight: .semibold))
-            Text(isClocking ? "去结算" : "打卡")
+            Text("对账")
               .font(.system(size: 13, weight: .semibold))
           }
           .foregroundColor(palette.secondaryFg)
@@ -294,7 +294,7 @@ struct TimeLedgerWidgetExtension: Widget {
       TimeLedgerWidgetEntryView(entry: entry)
     }
     .configurationDisplayName("工时记账")
-    .description("一眼掌握本月收入与工时，桌面一键快捷记工打卡。")
+    .description("一眼掌握本月收入与工时，桌面一键快捷记工与对账。")
     .supportedFamilies([.systemSmall, .systemMedium])
     .timeLedgerContentMarginsDisabled()
   }
