@@ -11,7 +11,36 @@ public struct TimeLedgerWidgetSnapshot: Codable, Sendable {
   public let clockStartedAtMs: Double?
   public let totalPausedSeconds: Int
   public let isVip: Bool
+  public let themePreference: String?
   public let updatedAt: String
+
+  public init(
+    jobName: String,
+    monthIncomeFen: Int,
+    todayIncomeFen: Int,
+    todayWorkMinutes: Int,
+    pendingSettleFen: Int,
+    privacyMasked: Bool,
+    clockStatus: String,
+    clockStartedAtMs: Double?,
+    totalPausedSeconds: Int,
+    isVip: Bool,
+    themePreference: String? = "system",
+    updatedAt: String
+  ) {
+    self.jobName = jobName
+    self.monthIncomeFen = monthIncomeFen
+    self.todayIncomeFen = todayIncomeFen
+    self.todayWorkMinutes = todayWorkMinutes
+    self.pendingSettleFen = pendingSettleFen
+    self.privacyMasked = privacyMasked
+    self.clockStatus = clockStatus
+    self.clockStartedAtMs = clockStartedAtMs
+    self.totalPausedSeconds = totalPausedSeconds
+    self.isVip = isVip
+    self.themePreference = themePreference
+    self.updatedAt = updatedAt
+  }
 
   public static let placeholder = TimeLedgerWidgetSnapshot(
     jobName: "通用工种",
@@ -24,6 +53,7 @@ public struct TimeLedgerWidgetSnapshot: Codable, Sendable {
     clockStartedAtMs: nil,
     totalPausedSeconds: 0,
     isVip: false,
+    themePreference: "system",
     updatedAt: ""
   )
 }

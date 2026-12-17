@@ -74,16 +74,75 @@ private extension WidgetConfiguration {
   }
 }
 
+private struct WidgetPalette {
+  let cardTop: Color
+  let cardBottom: Color
+  let jobDot: Color
+  let jobName: Color
+  let labelMuted: Color
+  let amountColor: Color
+  let metaText: Color
+  let primaryBg: Color
+  let primaryFg: Color
+  let secondaryBg: Color
+  let secondaryFg: Color
+  let secondaryBorder: Color
+  let activeClock: Color
+
+  static let light = WidgetPalette(
+    // 对齐 App 日间模式（清透暖白纸感 + 中国财务红收入 + 暖陶土橙主按钮）
+    cardTop: Color(red: 255.0 / 255.0, green: 255.0 / 255.0, blue: 255.0 / 255.0),
+    cardBottom: Color(red: 247.0 / 255.0, green: 246.0 / 255.0, blue: 242.0 / 255.0),
+    jobDot: Color(red: 194.0 / 255.0, green: 65.0 / 255.0, blue: 12.0 / 255.0),
+    jobName: Color(red: 28.0 / 255.0, green: 32.0 / 255.0, blue: 38.0 / 255.0),
+    labelMuted: Color(red: 82.0 / 255.0, green: 91.0 / 255.0, blue: 102.0 / 255.0),
+    amountColor: Color(red: 207.0 / 255.0, green: 51.0 / 255.0, blue: 39.0 / 255.0),
+    metaText: Color(red: 132.0 / 255.0, green: 141.0 / 255.0, blue: 153.0 / 255.0),
+    primaryBg: Color(red: 194.0 / 255.0, green: 65.0 / 255.0, blue: 12.0 / 255.0),
+    primaryFg: Color.white,
+    secondaryBg: Color(red: 240.0 / 255.0, green: 239.0 / 255.0, blue: 233.0 / 255.0),
+    secondaryFg: Color(red: 28.0 / 255.0, green: 32.0 / 255.0, blue: 38.0 / 255.0),
+    secondaryBorder: Color(red: 228.0 / 255.0, green: 226.0 / 255.0, blue: 218.0 / 255.0),
+    activeClock: Color(red: 10.0 / 255.0, green: 117.0 / 255.0, blue: 80.0 / 255.0)
+  )
+
+  static let dark = WidgetPalette(
+    // 对齐 App 夜间深色模式（低眩光暖炭灰材质 + 亮财务红收入 + 亮陶土橙主按钮）
+    cardTop: Color(red: 29.0 / 255.0, green: 33.0 / 255.0, blue: 38.0 / 255.0),
+    cardBottom: Color(red: 19.0 / 255.0, green: 22.0 / 255.0, blue: 26.0 / 255.0),
+    jobDot: Color(red: 251.0 / 255.0, green: 146.0 / 255.0, blue: 60.0 / 255.0),
+    jobName: Color(red: 242.0 / 255.0, green: 244.0 / 255.0, blue: 246.0 / 255.0),
+    labelMuted: Color(red: 174.0 / 255.0, green: 181.0 / 255.0, blue: 191.0 / 255.0),
+    amountColor: Color(red: 248.0 / 255.0, green: 113.0 / 255.0, blue: 113.0 / 255.0),
+    metaText: Color(red: 125.0 / 255.0, green: 133.0 / 255.0, blue: 144.0 / 255.0),
+    primaryBg: Color(red: 234.0 / 255.0, green: 88.0 / 255.0, blue: 12.0 / 255.0),
+    primaryFg: Color.white,
+    secondaryBg: Color(red: 38.0 / 255.0, green: 43.0 / 255.0, blue: 50.0 / 255.0),
+    secondaryFg: Color(red: 242.0 / 255.0, green: 244.0 / 255.0, blue: 246.0 / 255.0),
+    secondaryBorder: Color.white.opacity(0.12),
+    activeClock: Color(red: 52.0 / 255.0, green: 211.0 / 255.0, blue: 153.0 / 255.0)
+  )
+}
+
 struct TimeLedgerWidgetEntryView: View {
   @Environment(\.widgetFamily) var family
+  @Environment(\.colorScheme) private var systemColorScheme
   let entry: TimeLedgerEntry
 
-  private let amountColor = Color.white
-  private let labelMuted = Color(red: 254.0 / 255.0, green: 215.0 / 255.0, blue: 170.0 / 255.0)
-  private let primaryAction = Color(red: 194.0 / 255.0, green: 65.0 / 255.0, blue: 12.0 / 255.0)
-  private let activeClock = Color(red: 16.0 / 255.0, green: 185.0 / 255.0, blue: 129.0 / 255.0)
-  private let cardTop = Color(red: 217.0 / 255.0, green: 83.0 / 255.0, blue: 30.0 / 255.0)
-  private let cardBottom = Color(red: 168.0 / 255.0, green: 54.0 / 255.0, blue: 11.0 / 255.0)
+  private var isDark: Bool {
+    switch entry.snapshot.themePreference {
+    case "dark":
+      return true
+    case "light":
+      return false
+    default:
+      return systemColorScheme == .dark
+    }
+  }
+
+  private var palette: WidgetPalette {
+    isDark ? .dark : .light
+  }
 
   private var isClocking: Bool {
     entry.snapshot.clockStatus == "RUNNING" || entry.snapshot.clockStatus == "PAUSED"
@@ -102,7 +161,7 @@ struct TimeLedgerWidgetEntryView: View {
       }
     }
     .timeLedgerWidgetBackground {
-      LinearGradient(colors: [cardTop, cardBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+      LinearGradient(colors: [palette.cardTop, palette.cardBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
     .widgetURL(smallTargetUrl)
   }
@@ -112,11 +171,11 @@ struct TimeLedgerWidgetEntryView: View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 6) {
         Circle()
-          .fill(isClocking ? activeClock : Color.white.opacity(0.9))
+          .fill(isClocking ? palette.activeClock : palette.jobDot)
           .frame(width: 7, height: 7)
         Text(truncateJobName(entry.snapshot.jobName))
           .font(.system(size: 13, weight: .semibold))
-          .foregroundColor(labelMuted)
+          .foregroundColor(palette.jobName)
           .lineLimit(1)
           .minimumScaleFactor(0.85)
         Spacer()
@@ -126,12 +185,12 @@ struct TimeLedgerWidgetEntryView: View {
 
       Text("本月赚了")
         .font(.system(size: 11, weight: .medium))
-        .foregroundColor(Color.white.opacity(0.8))
+        .foregroundColor(palette.labelMuted)
 
       Text(formatFen(entry.snapshot.monthIncomeFen, masked: entry.snapshot.privacyMasked))
         .font(.system(size: 20, weight: .bold, design: .rounded))
         .monospacedDigit()
-        .foregroundColor(amountColor)
+        .foregroundColor(palette.amountColor)
         .minimumScaleFactor(0.7)
         .lineLimit(1)
 
@@ -143,9 +202,9 @@ struct TimeLedgerWidgetEntryView: View {
         Text(isClocking ? "打卡中" : "记一笔")
           .font(.system(size: 12, weight: .semibold))
       }
-      .foregroundColor(primaryAction)
+      .foregroundColor(palette.primaryFg)
       .frame(maxWidth: .infinity, minHeight: 30)
-      .background(Color.white)
+      .background(palette.primaryBg)
       .clipShape(Capsule())
     }
     .padding(14)
@@ -156,23 +215,23 @@ struct TimeLedgerWidgetEntryView: View {
       VStack(alignment: .leading, spacing: 6) {
         HStack(spacing: 6) {
           Circle()
-            .fill(isClocking ? activeClock : Color.white.opacity(0.9))
+            .fill(isClocking ? palette.activeClock : palette.jobDot)
             .frame(width: 7, height: 7)
           Text(truncateJobName(entry.snapshot.jobName))
             .font(.system(size: 13, weight: .semibold))
-            .foregroundColor(labelMuted)
+            .foregroundColor(palette.jobName)
             .lineLimit(1)
             .minimumScaleFactor(0.85)
         }
 
         Text("本月赚了")
           .font(.system(size: 11, weight: .medium))
-          .foregroundColor(Color.white.opacity(0.8))
+          .foregroundColor(palette.labelMuted)
 
         Text(formatFen(entry.snapshot.monthIncomeFen, masked: entry.snapshot.privacyMasked))
           .font(.system(size: 24, weight: .bold, design: .rounded))
           .monospacedDigit()
-          .foregroundColor(amountColor)
+          .foregroundColor(palette.amountColor)
           .minimumScaleFactor(0.75)
           .lineLimit(1)
 
@@ -180,13 +239,13 @@ struct TimeLedgerWidgetEntryView: View {
           Text("待结 \(formatFen(entry.snapshot.pendingSettleFen, masked: entry.snapshot.privacyMasked))")
             .font(.system(size: 11))
             .monospacedDigit()
-            .foregroundColor(labelMuted)
+            .foregroundColor(palette.metaText)
             .lineLimit(1)
             .minimumScaleFactor(0.75)
           Text("今日 \(formatHours(entry.snapshot.todayWorkMinutes))")
             .font(.system(size: 11))
             .monospacedDigit()
-            .foregroundColor(labelMuted)
+            .foregroundColor(palette.metaText)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
         }
@@ -201,9 +260,9 @@ struct TimeLedgerWidgetEntryView: View {
             Text("记一笔")
               .font(.system(size: 13, weight: .bold))
           }
-          .foregroundColor(primaryAction)
+          .foregroundColor(palette.primaryFg)
           .frame(width: 110, height: 42)
-          .background(Color.white)
+          .background(palette.primaryBg)
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
 
@@ -214,10 +273,10 @@ struct TimeLedgerWidgetEntryView: View {
             Text(isClocking ? "去结算" : "打卡")
               .font(.system(size: 13, weight: .semibold))
           }
-          .foregroundColor(.white)
+          .foregroundColor(palette.secondaryFg)
           .frame(width: 110, height: 42)
-          .background(Color.white.opacity(0.18))
-          .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.35), lineWidth: 1))
+          .background(palette.secondaryBg)
+          .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(palette.secondaryBorder, lineWidth: 1))
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
       }
