@@ -1,0 +1,114 @@
+name: Upload iOS IPA to App Store Connect
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_version:
+        description: 'Optional CFBundleShortVersionString assertion (e.g. 1.0.5)'
+        required: false
+        default: ''
+        type: string
+      expected_build:
+        description: 'Optional CFBundleVersion assertion (e.g. 2026122001)'
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  upload:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - name: Validate required secrets
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_IPA_URL: ${{ secrets.ASC_IPA_URL }}
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_API_KEY_P8" ] || [ -z "$ASC_IPA_URL" ]; then
+            echo "::error::Missing required GitHub Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_API_KEY_P8, ASC_IPA_URL"
+            exit 1
+          fi
+
+      - name: Download IPA
+        env:
+          ASC_IPA_URL: ${{ secrets.ASC_IPA_URL }}
+        run: |
+          curl -fSL --retry 3 --retry-delay 3 "$ASC_IPA_URL" -o TimeLedger.ipa
+          ls -lh TimeLedger.ipa
+
+      - name: Verify IPA metadata & privacy guardrails
+        env:
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+          EXPECTED_BUILD: ${{ inputs.expected_build }}
+        run: |
+          python3 - <<'EOF'
+          import os, plistlib, sys, zipfile
+
+          ipa_path = "TimeLedger.ipa"
+          if not zipfile.is_zipfile(ipa_path):
+              sys.exit("Downloaded file is not a valid ZIP/IPA archive")
+
+          with zipfile.ZipFile(ipa_path) as z:
+              names = z.namelist()
+              app_plists = [
+                  n for n in names
+                  if n.startswith("Payload/") and n.endswith(".app/Info.plist") and "/PlugIns/" not in n
+              ]
+              if not app_plists:
+                  sys.exit("Main app Info.plist not found in IPA")
+
+              app_plist = plistlib.loads(z.read(app_plists[0]))
+              version = str(app_plist.get("CFBundleShortVersionString", ""))
+              build = str(app_plist.get("CFBundleVersion", ""))
+              bundle_id = str(app_plist.get("CFBundleIdentifier", ""))
+
+              print(f"Bundle ID: {bundle_id}")
+              print(f"Version:   {version} ({build})")
+
+              if "NSUserTrackingUsageDescription" in app_plist:
+                  sys.exit("Privacy guardrail failed: NSUserTrackingUsageDescription is present")
+
+              exp_ver = os.environ.get("EXPECTED_VERSION", "").strip()
+              exp_bld = os.environ.get("EXPECTED_BUILD", "").strip()
+              if exp_ver and version != exp_ver:
+                  sys.exit(f"Version mismatch: expected {exp_ver}, got {version}")
+              if exp_bld and build != exp_bld:
+                  sys.exit(f"Build mismatch: expected {exp_bld}, got {build}")
+
+              widget_plists = [n for n in names if "TimeLedgerWidgetExtension.appex/Info.plist" in n]
+              if widget_plists:
+                  wp = plistlib.loads(z.read(widget_plists[0]))
+                  w_ver = str(wp.get("CFBundleShortVersionString", ""))
+                  w_bld = str(wp.get("CFBundleVersion", ""))
+                  print(f"Widget:    {w_ver} ({w_bld})")
+                  if w_ver != version or w_bld != build:
+                      sys.exit(f"Widget version mismatch: {w_ver} ({w_bld}) != {version} ({build})")
+          EOF
+
+      - name: Install App Store Connect API Key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s\n' "$ASC_API_KEY_P8" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+
+      - name: Upload IPA to App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcrun altool --upload-app \
+            -f TimeLedger.ipa \
+            -t ios \
+            --apiKey "$ASC_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID" \
+            --verbose
+
+      - name: Cleanup sensitive files
+        if: always()
+        run: |
+          rm -rf "$HOME/.appstoreconnect/private_keys" TimeLedger.ipa
